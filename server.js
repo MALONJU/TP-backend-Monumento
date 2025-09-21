@@ -28,6 +28,11 @@ app
     .use(nightBlocker)
     .use(favicon(__dirname + '/favicon.ico'))
     .use(morgan("dev"))
+    
+    // Servir les fichiers statiques avant le middleware d'authentification
+    .use('/client', express.static('client'))
+    .use(express.static('.'))
+    
     .use(auth)
     
 require('./src/docs/swagger')(app)
@@ -54,6 +59,11 @@ require('./src/routes/deleteAnecdote.route')(app)
 require('./src/routes/login.route')(app)
 require('./src/routes/register.route')(app)
 require('./src/routes/refreshToken.route')(app)
+
+// Favorite routes
+require('./src/routes/addFavorite.route')(app)
+require('./src/routes/removeFavorite.route')(app)
+require('./src/routes/getFavorites.route')(app)
 
 app.use((req, res) => {
     const url = req.originalUrl

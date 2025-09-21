@@ -4,7 +4,19 @@ const publicKey = fs.readFileSync('./src/auth/jwtRS256.key.pub');
 
 module.exports = (req, res, next) => {
 
-    if(req.path === '/api/login' || req.path === '/api/register' || req.path === '/api/refresh-token' || req.path === '/api-docs' || req.path.startsWith('/api-docs/')) {
+    // Exclure les routes publiques et les fichiers statiques
+    if(req.path === '/api/login' || 
+       req.path === '/api/register' || 
+       req.path === '/api/refresh-token' || 
+       req.path === '/api-docs' || 
+       req.path.startsWith('/api-docs/') ||
+       req.path.startsWith('/client/') ||
+       req.path.startsWith('/socket.io/') ||
+       req.path === '/' ||
+       req.path.endsWith('.html') ||
+       req.path.endsWith('.css') ||
+       req.path.endsWith('.js') ||
+       req.path.endsWith('.ico')) {
         return next();
     }
 

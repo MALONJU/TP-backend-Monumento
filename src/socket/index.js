@@ -13,6 +13,9 @@ function setupSocketServer(server) {
         }
     });
 
+    // Exposer l'instance Socket.IO globalement
+    global.io = io;
+
     io.use((socket, next) => {
         const token = socket.handshake.auth?.token;
         if (!token) {
@@ -31,6 +34,7 @@ function setupSocketServer(server) {
     io.on('connection', (socket) => {
         console.log('Un utilisateur est connecté');
     
+        // Écouter les événements de monuments
         socket.on("joinMonument", ({monumentId, role}) => {
             socket.join(`monument_${monumentId}`);
             console.log(`${socket.user.userName} a rejoint la salle monument_${monumentId} en tant que ${role}`);

@@ -1,0 +1,249 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Test WebSocket - Monumento API</title>
+    <style>
+        body {
+            font-family: Arial, sans-serif;
+            max-width: 800px;
+            margin: 0 auto;
+            padding: 20px;
+            background-color: #f5f5f5;
+        }
+        .container {
+            background: white;
+            padding: 20px;
+            border-radius: 8px;
+            box-shadow: 0 2px 10px rgba(0,0,0,0.1);
+            margin-bottom: 20px;
+        }
+        .status {
+            padding: 10px;
+            border-radius: 4px;
+            margin-bottom: 20px;
+        }
+        .connected {
+            background-color: #d4edda;
+            color: #155724;
+            border: 1px solid #c3e6cb;
+        }
+        .disconnected {
+            background-color: #f8d7da;
+            color: #721c24;
+            border: 1px solid #f5c6cb;
+        }
+        .notification {
+            background-color: #fff3cd;
+            color: #856404;
+            border: 1px solid #ffeaa7;
+            padding: 15px;
+            border-radius: 4px;
+            margin-bottom: 10px;
+        }
+        button {
+            background-color: #007bff;
+            color: white;
+            border: none;
+            padding: 10px 20px;
+            border-radius: 4px;
+            cursor: pointer;
+            margin-right: 10px;
+        }
+        button:hover {
+            background-color: #0056b3;
+        }
+        input, textarea {
+            width: 100%;
+            padding: 8px;
+            margin-bottom: 10px;
+            border: 1px solid #ddd;
+            border-radius: 4px;
+            box-sizing: border-box;
+        }
+        .log {
+            background-color: #f8f9fa;
+            border: 1px solid #dee2e6;
+            padding: 10px;
+            border-radius: 4px;
+            max-height: 300px;
+            overflow-y: auto;
+            font-family: monospace;
+            font-size: 12px;
+        }
+    </style>
+</head>
+<body>
+    <h1>Test WebSocket - Monumento API</h1>
+    
+    <div class="container">
+        <h2>Connexion WebSocket</h2>
+        <p><a href="login.html" target="_blank">🔑 Se connecter pour obtenir un token</a></p>
+        <div id="status" class="status disconnected">Déconnecté</div>
+        <input type="text" id="tokenInput" placeholder="Votre token JWT" />
+        <button onclick="connect()">Se connecter</button>
+        <button onclick="disconnect()">Se déconnecter</button>
+    </div>
+
+    <div class="container">
+        <h2>Notifications reçues</h2>
+        <div id="notifications"></div>
+    </div>
+
+    <div class="container">
+        <h2>Test de création de monument</h2>
+        <input type="text" id="titleInput" placeholder="Titre du monument" />
+        <input type="text" id="countryInput" placeholder="Pays" />
+        <input type="text" id="cityInput" placeholder="Ville" />
+        <input type="number" id="buildYearInput" placeholder="Année de construction" />
+        <input type="url" id="pictureInput" placeholder="URL de l'image" />
+        <textarea id="descriptionInput" placeholder="Description" rows="3"></textarea>
+        <button onclick="createMonument()">Créer un monument</button>
+        <div id="result"></div>
+    </div>
+
+    <div class="container">
+        <h2>Log des événements</h2>
+        <div id="log" class="log"></div>
+        <button onclick="clearLog()">Vider le log</button>
+    </div>
+
+    <script src="/socket.io/socket.io.js"></script>
+    <script>
+        let socket = null;
+        let apiToken = '';
+
+        function log(message) {
+            const logDiv = document.getElementById('log');
+            const timestamp = new Date().toLocaleTimeString();
+            logDiv.innerHTML += `[${timestamp}] ${message}\n`;
+            logDiv.scrollTop = logDiv.scrollHeight;
+        }
+
+        function updateStatus(connected) {
+            const statusDiv = document.getElementById('status');
+            if (connected) {
+                statusDiv.className = 'status connected';
+                statusDiv.textContent = 'Connecté';
+            } else {
+                statusDiv.className = 'status disconnected';
+                statusDiv.textContent = 'Déconnecté';
+            }
+        }
+
+        function connect() {
+            let token = document.getElementById('tokenInput').value;
+            
+            // Si aucun token saisi, essayer de récupérer depuis le localStorage
+            if (!token) {
+                token = localStorage.getItem('monumento_token');
+                if (token) {
+                    document.getElementById('tokenInput').value = token;
+                }
+            }
+            
+            if (!token) {
+                alert('Veuillez entrer un token JWT ou vous connecter d\'abord via la page de connexion');
+                return;
+            }
+
+            apiToken = token;
+            socket = io('http://localhost:3000', {
+                auth: {
+                    token: token
+                }
+            });
+
+            socket.on('connect', () => {
+                log('Connecté au serveur WebSocket');
+                updateStatus(true);
+            });
+
+            socket.on('disconnect', () => {
+                log('Déconnecté du serveur WebSocket');
+                updateStatus(false);
+            });
+
+            socket.on('newMonument', (data) => {
+                log('Nouvelle notification reçue: ' + JSON.stringify(data));
+                addNotification(data);
+            });
+
+            socket.on('connect_error', (error) => {
+                log('Erreur de connexion: ' + error.message);
+                alert('Erreur de connexion: ' + error.message);
+            });
+        }
+
+        function disconnect() {
+            if (socket) {
+                socket.disconnect();
+                socket = null;
+                updateStatus(false);
+                log('Connexion fermée manuellement');
+            }
+        }
+
+        function addNotification(data) {
+            const notificationsDiv = document.getElementById('notifications');
+            const notificationDiv = document.createElement('div');
+            notificationDiv.className = 'notification';
+            notificationDiv.innerHTML = `
+                <strong>Nouveau monument créé !</strong><br>
+                <strong>Titre:</strong> ${data.data.title}<br>
+                <strong>ID:</strong> ${data.data.id}<br>
+                <strong>Description:</strong> ${data.data.description || 'Aucune description'}<br>
+                <strong>Créé le:</strong> ${new Date(data.data.createdAt).toLocaleString()}
+            `;
+            notificationsDiv.insertBefore(notificationDiv, notificationsDiv.firstChild);
+        }
+
+        function createMonument() {
+            const monument = {
+                title: document.getElementById('titleInput').value,
+                country: document.getElementById('countryInput').value,
+                city: document.getElementById('cityInput').value,
+                buildYear: parseInt(document.getElementById('buildYearInput').value) || null,
+                picture: document.getElementById('pictureInput').value || null,
+                description: document.getElementById('descriptionInput').value || null
+            };
+
+            if (!monument.title || !monument.country || !monument.city) {
+                alert('Veuillez remplir au minimum le titre, le pays et la ville');
+                return;
+            }
+
+            fetch('http://localhost:3000/api/monuments', {
+                method: 'POST',
+                headers: {
+                    'Content-Type': 'application/json',
+                    'Authorization': `Bearer ${apiToken}`
+                },
+                body: JSON.stringify({ monument })
+            })
+            .then(response => response.json())
+            .then(data => {
+                document.getElementById('result').innerHTML = `
+                    <div style="background-color: #d4edda; color: #155724; padding: 10px; border-radius: 4px; margin-top: 10px;">
+                        ${data.message}
+                    </div>
+                `;
+                log('Monument créé avec succès: ' + JSON.stringify(data.data));
+            })
+            .catch(error => {
+                document.getElementById('result').innerHTML = `
+                    <div style="background-color: #f8d7da; color: #721c24; padding: 10px; border-radius: 4px; margin-top: 10px;">
+                        Erreur lors de la création du monument
+                    </div>
+                `;
+                log('Erreur lors de la création du monument: ' + error.message);
+            });
+        }
+
+        function clearLog() {
+            document.getElementById('log').innerHTML = '';
+        }
+    </script>
+</body>
+</html>

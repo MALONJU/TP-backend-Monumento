@@ -27,12 +27,15 @@ module.exports = (sequelize, DataTypes) => {
         refreshToken: {
             type: DataTypes.TEXT,
             allowNull: true,
+            defaultValue: null
         },
         refreshTokenExpiry: {
             type: DataTypes.DATE,
             allowNull: true,
+            defaultValue: null
         }
     }, {
+        tableName: 'Users',
         timestamps: true,
         createdAt: 'created',
         updatedAt: 'updated'

@@ -1,0 +1,343 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Test API Favoris - Monumento API</title>
+    <style>
+        body {
+            font-family: Arial, sans-serif;
+            max-width: 1000px;
+            margin: 0 auto;
+            padding: 20px;
+            background-color: #f5f5f5;
+        }
+        .container {
+            background: white;
+            padding: 20px;
+            border-radius: 8px;
+            box-shadow: 0 2px 10px rgba(0,0,0,0.1);
+            margin-bottom: 20px;
+        }
+        .section {
+            margin-bottom: 30px;
+            padding: 15px;
+            border: 1px solid #ddd;
+            border-radius: 4px;
+        }
+        button {
+            background-color: #007bff;
+            color: white;
+            border: none;
+            padding: 10px 20px;
+            border-radius: 4px;
+            cursor: pointer;
+            margin: 5px;
+        }
+        button:hover {
+            background-color: #0056b3;
+        }
+        button.danger {
+            background-color: #dc3545;
+        }
+        button.danger:hover {
+            background-color: #c82333;
+        }
+        input, select {
+            width: 100%;
+            padding: 8px;
+            margin: 5px 0;
+            border: 1px solid #ddd;
+            border-radius: 4px;
+            box-sizing: border-box;
+        }
+        .response {
+            background-color: #f8f9fa;
+            border: 1px solid #dee2e6;
+            padding: 10px;
+            border-radius: 4px;
+            margin-top: 10px;
+            white-space: pre-wrap;
+            font-family: monospace;
+            font-size: 12px;
+            max-height: 300px;
+            overflow-y: auto;
+        }
+        .success {
+            background-color: #d4edda;
+            color: #155724;
+            border-color: #c3e6cb;
+        }
+        .error {
+            background-color: #f8d7da;
+            color: #721c24;
+            border-color: #f5c6cb;
+        }
+        .monument-card {
+            border: 1px solid #ddd;
+            padding: 10px;
+            margin: 5px 0;
+            border-radius: 4px;
+            background-color: #f9f9f9;
+        }
+    </style>
+</head>
+<body>
+    <h1>Test API Favoris - Monumento API</h1>
+    
+    <div class="container">
+        <h2>Configuration</h2>
+        <p><a href="login.html" target="_blank">🔑 Se connecter pour obtenir un token</a></p>
+        <input type="text" id="tokenInput" placeholder="Votre token JWT" style="width: 70%;" />
+        <button onclick="setToken()">Définir le token</button>
+        <div id="tokenStatus"></div>
+    </div>
+
+    <div class="container">
+        <h2>Monuments disponibles</h2>
+        <button onclick="loadMonuments()">Charger les monuments</button>
+        <div id="monumentsList"></div>
+    </div>
+
+    <div class="container">
+        <div class="section">
+            <h3>Ajouter un favori</h3>
+            <select id="addFavoriteSelect">
+                <option value="">Sélectionnez un monument</option>
+            </select>
+            <button onclick="addFavorite()">Ajouter aux favoris</button>
+            <div id="addFavoriteResponse" class="response"></div>
+        </div>
+
+        <div class="section">
+            <h3>Mes favoris</h3>
+            <button onclick="loadFavorites()">Charger mes favoris</button>
+            <div id="favoritesList"></div>
+            <div id="favoritesResponse" class="response"></div>
+        </div>
+
+        <div class="section">
+            <h3>Supprimer un favori</h3>
+            <select id="removeFavoriteSelect">
+                <option value="">Sélectionnez un favori à supprimer</option>
+            </select>
+            <button onclick="removeFavorite()" class="danger">Supprimer des favoris</button>
+            <div id="removeFavoriteResponse" class="response"></div>
+        </div>
+    </div>
+
+    <script>
+        let apiToken = '';
+        let monuments = [];
+        let favorites = [];
+
+        function setToken() {
+            apiToken = document.getElementById('tokenInput').value;
+            if (apiToken) {
+                document.getElementById('tokenStatus').innerHTML = 
+                    '<div class="success">Token défini avec succès</div>';
+                // Stocker le token dans le localStorage
+                localStorage.setItem('monumento_token', apiToken);
+            } else {
+                document.getElementById('tokenStatus').innerHTML = 
+                    '<div class="error">Veuillez entrer un token valide</div>';
+            }
+        }
+
+        // Charger automatiquement le token depuis le localStorage au chargement de la page
+        window.onload = function() {
+            const savedToken = localStorage.getItem('monumento_token');
+            if (savedToken) {
+                apiToken = savedToken;
+                document.getElementById('tokenInput').value = savedToken;
+                document.getElementById('tokenStatus').innerHTML = 
+                    '<div class="success">Token chargé automatiquement</div>';
+            }
+        };
+
+        function showResponse(elementId, data, isSuccess = true) {
+            const element = document.getElementById(elementId);
+            element.textContent = JSON.stringify(data, null, 2);
+            element.className = `response ${isSuccess ? 'success' : 'error'}`;
+        }
+
+        function loadMonuments() {
+            if (!apiToken) {
+                alert('Veuillez d\'abord définir un token');
+                return;
+            }
+
+            fetch('http://localhost:3000/api/monuments', {
+                headers: {
+                    'Authorization': `Bearer ${apiToken}`
+                }
+            })
+            .then(response => response.json())
+            .then(data => {
+                monuments = data.data || [];
+                displayMonuments(monuments);
+                updateFavoriteSelects();
+            })
+            .catch(error => {
+                console.error('Erreur:', error);
+                showResponse('addFavoriteResponse', { error: error.message }, false);
+            });
+        }
+
+        function displayMonuments(monumentsList) {
+            const container = document.getElementById('monumentsList');
+            container.innerHTML = '';
+            
+            monumentsList.forEach(monument => {
+                const card = document.createElement('div');
+                card.className = 'monument-card';
+                card.innerHTML = `
+                    <strong>${monument.title}</strong> (ID: ${monument.id})<br>
+                    ${monument.city}, ${monument.country}<br>
+                    ${monument.description ? monument.description.substring(0, 100) + '...' : 'Aucune description'}
+                `;
+                container.appendChild(card);
+            });
+        }
+
+        function updateFavoriteSelects() {
+            const addSelect = document.getElementById('addFavoriteSelect');
+            const removeSelect = document.getElementById('removeFavoriteSelect');
+            
+            // Mettre à jour le select d'ajout
+            addSelect.innerHTML = '<option value="">Sélectionnez un monument</option>';
+            monuments.forEach(monument => {
+                const option = document.createElement('option');
+                option.value = monument.id;
+                option.textContent = `${monument.title} (ID: ${monument.id})`;
+                addSelect.appendChild(option);
+            });
+
+            // Mettre à jour le select de suppression
+            removeSelect.innerHTML = '<option value="">Sélectionnez un favori à supprimer</option>';
+            favorites.forEach(favorite => {
+                const option = document.createElement('option');
+                option.value = favorite.monument.id;
+                option.textContent = `${favorite.monument.title} (ID: ${favorite.monument.id})`;
+                removeSelect.appendChild(option);
+            });
+        }
+
+        function addFavorite() {
+            if (!apiToken) {
+                alert('Veuillez d\'abord définir un token');
+                return;
+            }
+
+            const monumentId = document.getElementById('addFavoriteSelect').value;
+            if (!monumentId) {
+                alert('Veuillez sélectionner un monument');
+                return;
+            }
+
+            fetch(`http://localhost:3000/api/favorites/${monumentId}`, {
+                method: 'POST',
+                headers: {
+                    'Authorization': `Bearer ${apiToken}`,
+                    'Content-Type': 'application/json'
+                }
+            })
+            .then(response => {
+                return response.json().then(data => {
+                    showResponse('addFavoriteResponse', data, response.ok);
+                    if (response.ok) {
+                        loadFavorites(); // Recharger la liste des favoris
+                    }
+                });
+            })
+            .catch(error => {
+                console.error('Erreur:', error);
+                showResponse('addFavoriteResponse', { error: error.message }, false);
+            });
+        }
+
+        function loadFavorites() {
+            if (!apiToken) {
+                alert('Veuillez d\'abord définir un token');
+                return;
+            }
+
+            fetch('http://localhost:3000/api/favorites', {
+                headers: {
+                    'Authorization': `Bearer ${apiToken}`
+                }
+            })
+            .then(response => {
+                return response.json().then(data => {
+                    favorites = data.data || [];
+                    displayFavorites(favorites);
+                    updateFavoriteSelects();
+                    showResponse('favoritesResponse', data, response.ok);
+                });
+            })
+            .catch(error => {
+                console.error('Erreur:', error);
+                showResponse('favoritesResponse', { error: error.message }, false);
+            });
+        }
+
+        function displayFavorites(favoritesList) {
+            const container = document.getElementById('favoritesList');
+            container.innerHTML = '';
+            
+            if (favoritesList.length === 0) {
+                container.innerHTML = '<p>Aucun favori pour le moment.</p>';
+                return;
+            }
+
+            favoritesList.forEach(favorite => {
+                const card = document.createElement('div');
+                card.className = 'monument-card';
+                card.innerHTML = `
+                    <strong>${favorite.monument.title}</strong> (ID: ${favorite.monument.id})<br>
+                    ${favorite.monument.city}, ${favorite.monument.country}<br>
+                    ${favorite.monument.description ? favorite.monument.description.substring(0, 100) + '...' : 'Aucune description'}<br>
+                    <small>Ajouté le: ${new Date(favorite.addedAt).toLocaleString()}</small>
+                `;
+                container.appendChild(card);
+            });
+        }
+
+        function removeFavorite() {
+            if (!apiToken) {
+                alert('Veuillez d\'abord définir un token');
+                return;
+            }
+
+            const monumentId = document.getElementById('removeFavoriteSelect').value;
+            if (!monumentId) {
+                alert('Veuillez sélectionner un favori à supprimer');
+                return;
+            }
+
+            if (!confirm('Êtes-vous sûr de vouloir supprimer ce monument de vos favoris ?')) {
+                return;
+            }
+
+            fetch(`http://localhost:3000/api/favorites/${monumentId}`, {
+                method: 'DELETE',
+                headers: {
+                    'Authorization': `Bearer ${apiToken}`
+                }
+            })
+            .then(response => {
+                return response.json().then(data => {
+                    showResponse('removeFavoriteResponse', data, response.ok);
+                    if (response.ok) {
+                        loadFavorites(); // Recharger la liste des favoris
+                    }
+                });
+            })
+            .catch(error => {
+                console.error('Erreur:', error);
+                showResponse('removeFavoriteResponse', { error: error.message }, false);
+            });
+        }
+    </script>
+</body>
+</html>
